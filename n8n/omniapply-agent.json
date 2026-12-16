@@ -1,0 +1,292 @@
+{
+  "name": "OmniApply Agent",
+  "nodes": [
+    {
+      "parameters": {
+        "rule": {
+          "interval": [
+            {
+              "field": "hours",
+              "hoursInterval": 6
+            }
+          ]
+        }
+      },
+      "id": "node-schedule-trigger",
+      "name": "Every 6 Hours",
+      "type": "n8n-nodes-base.scheduleTrigger",
+      "typeVersion": 1.2,
+      "position": [200, 300]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/targets",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-agent-key",
+              "value": "={{ $env.AGENT_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-get-targets",
+      "name": "Get Active Targets",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [420, 300]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "node-loop-targets",
+      "name": "One Target At A Time",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [640, 300]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/scan/{{ $json._id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-agent-key",
+              "value": "={{ $env.AGENT_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-scan-target",
+      "name": "Scan Target Page",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [860, 220],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "jsCode": "const apps = [];\nfor (const item of $input.all()) {\n  const list = item.json.applications || [];\n  for (const id of list) {\n    apps.push({ json: { applicationId: id } });\n    if (apps.length >= 10) return apps;\n  }\n}\nreturn apps;"
+      },
+      "id": "node-cap-ten",
+      "name": "Cap 10 Applications",
+      "type": "n8n-nodes-base.code",
+      "typeVersion": 2,
+      "position": [860, 400]
+    },
+    {
+      "parameters": {
+        "batchSize": 1,
+        "options": {}
+      },
+      "id": "node-loop-apps",
+      "name": "Loop Applications",
+      "type": "n8n-nodes-base.splitInBatches",
+      "typeVersion": 3,
+      "position": [1080, 400]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/process/{{ $json.applicationId }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-agent-key",
+              "value": "={{ $env.AGENT_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-process-app",
+      "name": "Tailor And Check Facts",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 320],
+      "continueOnFail": true
+    },
+    {
+      "parameters": {
+        "amount": 30,
+        "unit": "seconds"
+      },
+      "id": "node-wait-30s",
+      "name": "Wait 30 Seconds",
+      "type": "n8n-nodes-base.wait",
+      "typeVersion": 1.1,
+      "position": [1520, 320]
+    },
+    {
+      "parameters": {
+        "method": "GET",
+        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/queue",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-agent-key",
+              "value": "={{ $env.AGENT_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-get-queue",
+      "name": "Get Autonomous Queue",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1300, 520]
+    },
+    {
+      "parameters": {
+        "method": "POST",
+        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/apply/{{ $json._id }}",
+        "sendHeaders": true,
+        "headerParameters": {
+          "parameters": [
+            {
+              "name": "x-agent-key",
+              "value": "={{ $env.AGENT_KEY }}"
+            }
+          ]
+        },
+        "options": {}
+      },
+      "id": "node-apply-app",
+      "name": "Submit Application",
+      "type": "n8n-nodes-base.httpRequest",
+      "typeVersion": 4.2,
+      "position": [1520, 520],
+      "continueOnFail": true
+    }
+  ],
+  "connections": {
+    "Every 6 Hours": {
+      "main": [
+        [
+          {
+            "node": "Get Active Targets",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Active Targets": {
+      "main": [
+        [
+          {
+            "node": "One Target At A Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "One Target At A Time": {
+      "main": [
+        [
+          {
+            "node": "Cap 10 Applications",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Scan Target Page",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Scan Target Page": {
+      "main": [
+        [
+          {
+            "node": "One Target At A Time",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Cap 10 Applications": {
+      "main": [
+        [
+          {
+            "node": "Loop Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Loop Applications": {
+      "main": [
+        [
+          {
+            "node": "Get Autonomous Queue",
+            "type": "main",
+            "index": 0
+          }
+        ],
+        [
+          {
+            "node": "Tailor And Check Facts",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Tailor And Check Facts": {
+      "main": [
+        [
+          {
+            "node": "Wait 30 Seconds",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Wait 30 Seconds": {
+      "main": [
+        [
+          {
+            "node": "Loop Applications",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    },
+    "Get Autonomous Queue": {
+      "main": [
+        [
+          {
+            "node": "Submit Application",
+            "type": "main",
+            "index": 0
+          }
+        ]
+      ]
+    }
+  },
+  "active": false,
+  "settings": {
+    "executionOrder": "v1"
+  }
+}

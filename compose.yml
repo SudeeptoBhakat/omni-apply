@@ -1,0 +1,43 @@
+services:
+  mongo:
+    image: mongo:7
+    restart: unless-stopped
+    volumes:
+      - mongo_data:/data/db
+
+  api:
+    build: ./server
+    restart: unless-stopped
+    ports:
+      - "5000:5000"
+    environment:
+      PORT: 5000
+      CLIENT_URL: ${CLIENT_URL:-http://localhost:5173}
+      MONGO_URI: ${MONGO_URI:-mongodb://mongo:27017/omniapply}
+      JWT_SECRET: ${JWT_SECRET:-change_this_jwt_secret}
+      AGENT_KEY: ${AGENT_KEY:-change_this_agent_key}
+      AI_API_KEY: ${AI_API_KEY:-}
+      AI_MODEL: ${AI_MODEL:-mistral-small-latest}
+      GROQ_API_KEY: ${GROQ_API_KEY:-}
+      GROQ_MODEL: ${GROQ_MODEL:-openai/gpt-oss-20b}
+      ALLOW_LOCAL_TEST_SITE: ${ALLOW_LOCAL_TEST_SITE:-false}
+    depends_on:
+      - mongo
+
+  n8n:
+    image: n8nio/n8n:latest
+    restart: unless-stopped
+    ports:
+      - "5678:5678"
+    environment:
+      N8N_BASIC_AUTH_ACTIVE: "false"
+      API_URL: http://api:5000
+      AGENT_KEY: ${AGENT_KEY:-change_this_agent_key}
+    volumes:
+      - n8n_data:/home/node/.n8n
+    depends_on:
+      - api
+
+volumes:
+  mongo_data:
+  n8n_data:

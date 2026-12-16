@@ -1,0 +1,141 @@
+import { useEffect, useState } from 'react';
+import { api } from './api';
+import Login from './Login';
+import ResumeBuilder from './ResumeBuilder';
+import Companies from './Companies';
+import Jobs from './Jobs';
+import Dashboard from './Dashboard';
+import TailorReview from './TailorReview';
+import Approvals from './Approvals';
+import History from './History';
+
+const TABS = [
+  { id: 'resume', label: 'Resume' },
+  { id: 'companies', label: 'Companies' },
+  { id: 'jobs', label: 'Jobs' },
+  { id: 'applications', label: 'Applications' },
+];
+
+export default function App() {
+  const [user, setUser] = useState(null);
+  const [checking, setChecking] = useState(true);
+  const [tab, setTab] = useState('resume');
+  const [subView, setSubView] = useState(null); // { type: 'review'|'history'|'approvals', id?, rows? }
+
+  useEffect(() => {
+    const token = localStorage.getItem('token');
+    if (!token) {
+      setChecking(false);
+      return;
+    }
+    api('/me')
+      .then(setUser)
+      .catch(() => localStorage.removeItem('token'))
+      .finally(() => setChecking(false));
+  }, []);
+
+  const signOut = () => {
+    localStorage.removeItem('token');
+    setUser(null);
+    setSubView(null);
+  };
+
+  if (checking) {
+    return <div className="page">Loading...</div>;
+  }
+
+  if (!user) {
+    return <Login onAuth={setUser} />;
+  }
+
+  const initial = (user.name || user.email || '?').charAt(0).toUpperCase();
+
+  const openReview = (id) => {
+    setTab('applications');
+    setSubView({ type: 'review', id });
+  };
+
+  const openHistory = (id) => {
+    setTab('applications');
+    setSubView({ type: 'history', id });
+  };
+
+  const openApprovals = (rows) => {
+    setTab('applications');
+    setSubView({ type: 'approvals', rows });
+  };
+
+  const refreshApprovals = async () => {
+    const rows = await api('/applications');
+    setSubView({ type: 'approvals', rows });
+  };
+
+  return (
+    <div>
+      <header className="topbar">
+        <div className="topbar-left">
+          <span className="brand">OmniApply</span>
+          <nav className="nav-links" aria-label="Main navigation">
+            {TABS.map((t) => (
+              <button
+                key={t.id}
+                type="button"
+                className={`nav-link ${tab === t.id ? 'active' : ''}`}
+                onClick={() => {
+                  setTab(t.id);
+                  setSubView(null);
+                }}
+              >
+                {t.label}
+              </button>
+            ))}
+          </nav>
+        </div>
+        <div className="topbar-right">
+          <span className="avatar-pill" title={user.email}>
+            {initial}
+          </span>
+          <button type="button" className="btn" onClick={signOut}>
+            Sign out
+          </button>
+        </div>
+      </header>
+
+      <main className="page">
+        {tab === 'resume' && <ResumeBuilder />}
+        {tab === 'companies' && (
+          <Companies user={user} onUserChange={setUser} />
+        )}
+        {tab === 'jobs' && <Jobs onReview={openReview} />}
+        {tab === 'applications' && subView?.type === 'review' && (
+          <TailorReview
+            applicationId={subView.id}
+            onBack={() => setSubView(null)}
+            onDone={() => setSubView(null)}
+          />
+        )}
+        {tab === 'applications' && subView?.type === 'history' && (
+          <History
+            applicationId={subView.id}
+            onBack={() => setSubView(null)}
+          />
+        )}
+        {tab === 'applications' && subView?.type === 'approvals' && (
+          <Approvals
+            rows={subView.rows || []}
+            onReview={openReview}
+            onRefresh={refreshApprovals}
+            onBack={() => setSubView(null)}
+          />
+        )}
+        {tab === 'applications' && !subView && (
+          <Dashboard
+            onReview={openReview}
+            onHistory={openHistory}
+            onOpenApprovals={openApprovals}
+          />
+        )}
+      </main>
+    </div>
+  );
+}
