@@ -2,6 +2,7 @@ const router = require('express').Router();
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const User = require('../models/User');
+const { logActivity } = require('../services/activity');
 
 const sign = (user) =>
   jwt.sign({ id: user._id }, process.env.JWT_SECRET, { expiresIn: '7d' });
@@ -11,6 +12,7 @@ const publicUser = (user) => ({
   name: user.name,
   email: user.email,
   autoApplyMode: user.autoApplyMode,
+  role: user.role === 'admin' ? 'admin' : 'user',
 });
 
 router.post('/register', async (req, res, next) => {
@@ -31,6 +33,12 @@ router.post('/register', async (req, res, next) => {
       email: normalizedEmail,
       passwordHash,
     });
+    await logActivity(req, {
+      userId: user._id,
+      action: 'auth.register',
+      summary: 'Registered a new account',
+      meta: { email: normalizedEmail },
+    });
     res.status(201).json({ token: sign(user), user: publicUser(user) });
   } catch (err) {
     next(err);
@@ -44,8 +52,20 @@ router.post('/login', async (req, res, next) => {
     const user = await User.findOne({ email: normalizedEmail });
     const ok = user && (await bcrypt.compare(String(password || ''), user.passwordHash));
     if (!ok) {
+      if (user) {
+        await logActivity(req, {
+          userId: user._id,
+          action: 'auth.login_failed',
+          summary: 'Failed sign-in attempt',
+        });
+      }
       return res.status(401).json({ error: 'Wrong email or password' });
     }
+    await logActivity(req, {
+      userId: user._id,
+      action: 'auth.login',
+      summary: 'Signed in',
+    });
     res.json({ token: sign(user), user: publicUser(user) });
   } catch (err) {
     next(err);

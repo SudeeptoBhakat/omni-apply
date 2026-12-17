@@ -2,23 +2,28 @@ const router = require('express').Router();
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Resume = require('../models/Resume');
+const Activity = require('../models/Activity');
 const { Target, Job, Application } = require('../models/Application');
+const { logActivity } = require('../services/activity');
 
 const VALID_MODES = ['off', 'manual', 'autonomous'];
 
 router.use(auth);
 
+const profileResponse = (user) => ({
+  id: user._id,
+  name: user.name,
+  email: user.email,
+  autoApplyMode: user.autoApplyMode,
+  role: user.role === 'admin' ? 'admin' : 'user',
+  createdAt: user.createdAt,
+});
+
 router.get('/', async (req, res, next) => {
   try {
     const user = await User.findById(req.userId).select('-passwordHash');
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json({
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      autoApplyMode: user.autoApplyMode,
-      createdAt: user.createdAt,
-    });
+    res.json(profileResponse(user));
   } catch (err) {
     next(err);
   }
@@ -44,13 +49,30 @@ router.put('/', async (req, res, next) => {
       runValidators: true,
     }).select('-passwordHash');
     if (!user) return res.status(404).json({ error: 'User not found' });
-    res.json({
-      id: user._id,
-      name: user.name,
-      email: user.email,
-      autoApplyMode: user.autoApplyMode,
-      createdAt: user.createdAt,
-    });
+
+    const changed = Object.keys(update);
+    let summary = 'Updated profile';
+    if (update.name !== undefined && update.autoApplyMode !== undefined) {
+      summary = `Updated name and agent mode to ${update.autoApplyMode}`;
+    } else if (update.autoApplyMode !== undefined) {
+      summary = `Changed agent mode to ${update.autoApplyMode}`;
+    } else if (update.name !== undefined) {
+      summary = `Updated display name to "${user.name}"`;
+    }
+    if (changed.length) {
+      await logActivity(req, {
+        action: 'profile.update',
+        summary,
+        meta: {
+          changed,
+          ...(update.autoApplyMode !== undefined
+            ? { autoApplyMode: user.autoApplyMode }
+            : {}),
+        },
+      });
+    }
+
+    res.json(profileResponse(user));
   } catch (err) {
     next(err);
   }
@@ -63,6 +85,7 @@ router.delete('/', async (req, res, next) => {
     await Promise.all([
       Application.deleteMany({ user: req.userId }),
       Resume.deleteMany({ user: req.userId }),
+      Activity.deleteMany({ user: req.userId }),
       Job.deleteMany({ target: { $in: targetIds } }),
       Target.deleteMany({ user: req.userId }),
       User.deleteOne({ _id: req.userId }),

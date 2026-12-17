@@ -9,6 +9,11 @@ const userSchema = new mongoose.Schema({
     enum: ['off', 'manual', 'autonomous'],
     default: 'manual',
   },
+  role: {
+    type: String,
+    enum: ['user', 'admin'],
+    default: 'user',
+  },
   createdAt: { type: Date, default: Date.now },
 });
 

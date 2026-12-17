@@ -3,6 +3,7 @@ const auth = require('../middleware/auth');
 const { Target, Job, Application } = require('../models/Application');
 const { searchPublicPortals } = require('../services/jobPortals');
 const { assertSafeUrl, deriveLogoUrl } = require('../services/ssrf');
+const { logActivity } = require('../services/activity');
 
 router.use(auth);
 
@@ -46,6 +47,13 @@ router.get('/portals', async (req, res, next) => {
   try {
     const q = String(req.query.q || '').trim();
     const results = await searchPublicPortals(q);
+    await logActivity(req, {
+      action: 'job.search',
+      summary: q
+        ? `Searched public job portals for "${q}" — ${results.length} result(s)`
+        : `Browsed public job portals — ${results.length} result(s)`,
+      meta: { query: q, results: results.length },
+    });
     res.json(results);
   } catch (err) {
     next(err);
@@ -77,6 +85,7 @@ router.post('/import', async (req, res, next) => {
     }
 
     let job = await Job.findOne({ target: target._id, url: String(url).trim() });
+    let created = false;
     if (!job) {
       job = await Job.create({
         target: target._id,
@@ -91,7 +100,20 @@ router.post('/import', async (req, res, next) => {
         status: 'DISCOVERED',
         history: [{ status: 'DISCOVERED' }],
       });
+      created = true;
     }
+    await logActivity(req, {
+      action: 'job.import',
+      summary: created
+        ? `Tracked job "${job.title}" at ${target.company}`
+        : `Opened already-tracked job "${job.title}" at ${target.company}`,
+      meta: {
+        jobId: String(job._id),
+        company: target.company,
+        title: job.title,
+        newJob: created,
+      },
+    });
     res.status(201).json(job);
   } catch (err) {
     next(err);

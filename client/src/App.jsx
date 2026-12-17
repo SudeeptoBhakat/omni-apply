@@ -8,8 +8,9 @@ import Dashboard from './Dashboard';
 import TailorReview from './TailorReview';
 import Approvals from './Approvals';
 import History from './History';
+import AdminPanel from './AdminPanel';
 
-const TABS = [
+const BASE_TABS = [
   { id: 'resume', label: 'Resume' },
   { id: 'companies', label: 'Companies' },
   { id: 'jobs', label: 'Jobs' },
@@ -37,6 +38,7 @@ export default function App() {
   const signOut = () => {
     localStorage.removeItem('token');
     setUser(null);
+    setTab('resume');
     setSubView(null);
   };
 
@@ -45,9 +47,21 @@ export default function App() {
   }
 
   if (!user) {
-    return <Login onAuth={setUser} />;
+    return (
+      <Login
+        onAuth={(nextUser) => {
+          setUser(nextUser);
+          setTab('resume');
+          setSubView(null);
+        }}
+      />
+    );
   }
 
+  const isAdmin = user.role === 'admin';
+  const tabs = isAdmin
+    ? [...BASE_TABS, { id: 'admin', label: 'Admin' }]
+    : BASE_TABS;
   const initial = (user.name || user.email || '?').charAt(0).toUpperCase();
 
   const openReview = (id) => {
@@ -76,7 +90,7 @@ export default function App() {
         <div className="topbar-left">
           <span className="brand">OmniApply</span>
           <nav className="nav-links" aria-label="Main navigation">
-            {TABS.map((t) => (
+            {tabs.map((t) => (
               <button
                 key={t.id}
                 type="button"
@@ -135,6 +149,7 @@ export default function App() {
             onOpenApprovals={openApprovals}
           />
         )}
+        {tab === 'admin' && isAdmin && <AdminPanel />}
       </main>
     </div>
   );

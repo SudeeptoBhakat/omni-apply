@@ -6,8 +6,20 @@ const { applyToJob } = require('../services/applier');
 const { extractKeywords, tailorResume } = require('../services/ai');
 const { findInvented } = require('../services/guard');
 const { coverage, resumeToText, summarizeChanges } = require('../services/coverage');
+const { logActivity } = require('../services/activity');
 
 router.use(auth);
+
+const jobPopulate = {
+  path: 'job',
+  populate: { path: 'target', select: 'company logoUrl recruiterEmail' },
+};
+
+const jobLabel = (job) => {
+  const role = job?.title || 'Application';
+  const company = job?.target?.company;
+  return company ? `"${role}" at ${company}` : `"${role}"`;
+};
 
 const sanitize = ({
   _id,
@@ -30,10 +42,7 @@ function setStatus(app, status, note) {
 router.get('/', async (req, res, next) => {
   try {
     const apps = await Application.find({ user: req.userId })
-      .populate({
-        path: 'job',
-        populate: { path: 'target', select: 'company logoUrl recruiterEmail' },
-      })
+      .populate(jobPopulate)
       .populate('resume', 'title')
       .sort('-updatedAt');
 
@@ -62,10 +71,7 @@ router.get('/', async (req, res, next) => {
 router.get('/:id', async (req, res, next) => {
   try {
     const app = await Application.findOne({ _id: req.params.id, user: req.userId })
-      .populate({
-        path: 'job',
-        populate: { path: 'target', select: 'company logoUrl recruiterEmail' },
-      })
+      .populate(jobPopulate)
       .populate('resume');
     if (!app) return res.status(404).json({ error: 'Application not found' });
 
@@ -100,7 +106,7 @@ router.post('/:id/tailor', async (req, res, next) => {
     const app = await Application.findOne({
       _id: req.params.id,
       user: req.userId,
-    }).populate('job');
+    }).populate(jobPopulate);
     if (!app) return res.status(404).json({ error: 'Application not found' });
     if (app.status === 'APPLIED') {
       return res.status(409).json({ error: 'Already applied' });
@@ -109,6 +115,15 @@ router.post('/:id/tailor', async (req, res, next) => {
     const base = await Resume.findOne({ user: req.userId, isBase: true }).lean();
     if (!base) {
       await setStatus(app, 'NEEDS_REVIEW', 'No base resume');
+      await logActivity(req, {
+        action: 'application.tailor',
+        summary: `Could not tailor ${jobLabel(app.job)}: no base resume`,
+        meta: {
+          applicationId: String(app._id),
+          status: app.status,
+          note: app.note,
+        },
+      });
       return res.json({ status: app.status, note: app.note });
     }
 
@@ -119,6 +134,15 @@ router.post('/:id/tailor', async (req, res, next) => {
     if (invented.length) {
       app.keywords = keywords;
       await setStatus(app, 'NEEDS_REVIEW', 'Rejected edits: ' + invented.join(', '));
+      await logActivity(req, {
+        action: 'application.tailor',
+        summary: `Tailoring ${jobLabel(app.job)} flagged unsupported edits`,
+        meta: {
+          applicationId: String(app._id),
+          status: app.status,
+          invented: invented.slice(0, 15),
+        },
+      });
       return res.json({ status: app.status, note: app.note, invented });
     }
 
@@ -135,6 +159,16 @@ router.post('/:id/tailor', async (req, res, next) => {
     app.keywords = keywords;
     app.changes = summarizeChanges(base, draft);
     await setStatus(app, 'PENDING_APPROVAL', '');
+    await logActivity(req, {
+      action: 'application.tailor',
+      summary: `Tailored resume for ${jobLabel(app.job)}`,
+      meta: {
+        applicationId: String(app._id),
+        status: app.status,
+        resumeId: String(tailored._id),
+        changes: app.changes.length,
+      },
+    });
     res.json({ status: app.status, resumeId: tailored._id });
   } catch (err) {
     next(err);
@@ -144,7 +178,7 @@ router.post('/:id/tailor', async (req, res, next) => {
 router.post('/:id/approve', async (req, res, next) => {
   try {
     const app = await Application.findOne({ _id: req.params.id, user: req.userId })
-      .populate('job')
+      .populate(jobPopulate)
       .populate('resume');
     if (!app) return res.status(404).json({ error: 'Application not found' });
     if (app.status === 'APPLIED') {
@@ -155,11 +189,32 @@ router.post('/:id/approve', async (req, res, next) => {
     }
     if (!app.resume) {
       await setStatus(app, 'NEEDS_REVIEW', 'No tailored resume attached');
+      await logActivity(req, {
+        action: 'application.approve',
+        summary: `Approval flagged for review: no tailored resume for ${jobLabel(app.job)}`,
+        meta: {
+          applicationId: String(app._id),
+          status: app.status,
+          note: app.note,
+        },
+      });
       return res.json({ status: app.status, note: app.note });
     }
 
     const result = await applyToJob(app.job, app.resume);
     await setStatus(app, result.status, result.note);
+    await logActivity(req, {
+      action: 'application.approve',
+      summary:
+        app.status === 'APPLIED'
+          ? `Approved and submitted application for ${jobLabel(app.job)}`
+          : `Processed approval for ${jobLabel(app.job)} — ${app.status}`,
+      meta: {
+        applicationId: String(app._id),
+        status: app.status,
+        note: app.note || '',
+      },
+    });
     res.json({ status: app.status, note: app.note });
   } catch (err) {
     next(err);

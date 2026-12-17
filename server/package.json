@@ -5,7 +5,8 @@
   "main": "server.js",
   "scripts": {
     "start": "node server.js",
-    "test": "node --test tests/*.test.js"
+    "test": "node --test tests/*.test.js",
+    "make-admin": "node scripts/make-admin.js"
   },
   "dependencies": {
     "@sparticuz/chromium": "^158.0.1",

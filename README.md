@@ -21,6 +21,7 @@ OmniApply is a full-stack resume builder and AI-assisted job application platfor
 - **Discovery (`server/services/scraper.js`, `jobPortals.js`):** Playwright scanner (`OmniApplyBot/1.0`, `robots.txt` check, SSRF protection) + Remotive & Arbeitnow public job portal search
 - **AI & Guard (`server/services/ai.js`, `guard.js`):** Mistral chat completions API (`mistral-small-latest`) with Groq fallback (`openai/gpt-oss-20b`), plus pure-code fact guard (`findInvented`)
 - **Scheduler (`n8n/omniapply-agent.json`):** 6-hour n8n orchestration workflow
+- **Admin panel (`server/routes/admin.js`, `client/src/AdminPanel.jsx`):** role-protected dashboard with platform-wide activity audit log and per-user inspection of resumes, targets, applications, and activity history
 - **Test Site (`test-site/`):** Local fake careers site and application form (including a CAPTCHA-gated route)
 
 ## Local Setup
@@ -49,6 +50,28 @@ OmniApply is a full-stack resume builder and AI-assisted job application platfor
 
 4. **Import n8n workflow**
    Import `n8n/omniapply-agent.json` into n8n. The workflow defaults to the production API URL `https://omni-apply-henna.vercel.app`. Configure the `AGENT_KEY` as a Header Auth credential (`x-agent-key`) or in the HTTP Request nodes' header parameters; self-hosted n8n can also use `AGENT_KEY` and `API_URL` environment variables.
+
+## Admin Panel
+
+Accounts with the `admin` role see an **Admin** tab in the app. The panel includes:
+
+- **Overview:** platform totals, application status breakdown, recent activity, and newest users
+- **Users:** searchable user list with counts and last-active time
+- **Activity log:** filterable feed of auth, profile, resume, target, job, application, and agent events
+- **User inspection:** view a user's activity timeline, resumes (with live preview), target companies, and applications with status history
+
+Admin access is granted by role in the database, never through public registration. After registering an account, promote it with:
+
+```bash
+cd server
+npm run make-admin -- user@example.com
+```
+
+Use `npm run make-admin -- user@example.com --revoke` to remove admin access. For production against `server/.env.production.local`:
+
+```powershell
+$env:ENV_FILE=".env.production.local"; npm run make-admin -- user@example.com
+```
 
 ## Deploying to Vercel
 
