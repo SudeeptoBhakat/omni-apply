@@ -2,7 +2,17 @@
 
 **One Profile. Every Application. Zero Repetition.**
 
-OmniApply is an integrated resume builder and autonomous job-application platform built as an MCA minor project (CA-381). Users enter their profile once, export ATS-safe PDFs, register target companies, and let a scheduled agent discover openings, tailor resumes without inventing facts, and submit applications in manual or autonomous mode.
+OmniApply is a full-stack resume builder and AI-assisted job application platform. Users create their profile once, export ATS-friendly PDF resumes, add target companies, and let a scheduled n8n agent discover job openings, tailor resumes without inventing facts, and submit applications in manual or autonomous mode.
+
+## Links
+
+| Resource | Link |
+| --- | --- |
+| Live application | https://omni-apply-henna.vercel.app |
+| Backend API | https://omni-apply-henna.vercel.app/api |
+| API health check | https://omni-apply-henna.vercel.app/api/health |
+| GitHub repository | https://github.com/SudeeptoBhakat/omni-apply |
+| n8n workflow | [`n8n/omniapply-agent.json`](n8n/omniapply-agent.json) |
 
 ## Architecture
 - **Front end (`client/`):** React + Vite, Instrument Sans, live A4 preview, 1.5s debounced autosave
@@ -38,7 +48,7 @@ OmniApply is an integrated resume builder and autonomous job-application platfor
    ```
 
 4. **Import n8n workflow**
-   Import `n8n/omniapply-agent.json` into n8n. The workflow falls back to the production API URL `https://omni-apply-henna.vercel.app`; set `AGENT_KEY` (and optionally `API_URL`) in n8n's environment variables so the secret is not stored in the workflow file.
+   Import `n8n/omniapply-agent.json` into n8n. The workflow defaults to the production API URL `https://omni-apply-henna.vercel.app`. Configure the `AGENT_KEY` as a Header Auth credential (`x-agent-key`) or in the HTTP Request nodes' header parameters; self-hosted n8n can also use `AGENT_KEY` and `API_URL` environment variables.
 
 ## Deploying to Vercel
 
@@ -78,3 +88,9 @@ This starts MongoDB (`mongo`), the Express API (`api` on `:5000`), and n8n (`n8n
 cd server
 node --test tests/*.test.js
 ```
+
+## License
+
+This project is licensed under the [MIT License](LICENSE).
+
+Copyright © 2026 Sudeepto Bhakat.
