@@ -38,7 +38,7 @@ OmniApply is an integrated resume builder and autonomous job-application platfor
    ```
 
 4. **Import n8n workflow**
-   Import `n8n/omniapply-agent.json` into n8n and set `API_URL` and `AGENT_KEY` environment variables.
+   Import `n8n/omniapply-agent.json` into n8n. The workflow falls back to the production API URL `https://omni-apply-henna.vercel.app`; set `AGENT_KEY` (and optionally `API_URL`) in n8n's environment variables so the secret is not stored in the workflow file.
 
 ## Deploying to Vercel
 

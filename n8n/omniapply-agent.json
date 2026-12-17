@@ -21,7 +21,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/targets",
+        "url": "={{ $env.API_URL || 'https://omni-apply-henna.vercel.app' }}/api/agent/targets",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -53,7 +53,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/scan/{{ $json._id }}",
+        "url": "={{ $env.API_URL || 'https://omni-apply-henna.vercel.app' }}/api/agent/scan/{{ $json._id }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -96,7 +96,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/process/{{ $json.applicationId }}",
+        "url": "={{ $env.API_URL || 'https://omni-apply-henna.vercel.app' }}/api/agent/process/{{ $json.applicationId }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -129,7 +129,7 @@
     {
       "parameters": {
         "method": "GET",
-        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/queue",
+        "url": "={{ $env.API_URL || 'https://omni-apply-henna.vercel.app' }}/api/agent/queue",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
@@ -150,7 +150,7 @@
     {
       "parameters": {
         "method": "POST",
-        "url": "={{ $env.API_URL || 'http://api:5000' }}/api/agent/apply/{{ $json._id }}",
+        "url": "={{ $env.API_URL || 'https://omni-apply-henna.vercel.app' }}/api/agent/apply/{{ $json._id }}",
         "sendHeaders": true,
         "headerParameters": {
           "parameters": [
