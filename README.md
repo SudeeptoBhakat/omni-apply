@@ -95,7 +95,7 @@ Set these environment variables in the Vercel project (Production):
 | `CLIENT_URL` | production URL, e.g. `https://<project>.vercel.app` |
 | `ALLOW_LOCAL_TEST_SITE` | `false` |
 
-In production the client calls the same-origin `/api` path, so `VITE_API_URL` is not required. For the n8n workflow, point `API_URL` at the production deployment URL and use the same `AGENT_KEY`.
+In production the client always calls the same-origin `/api` path. `VITE_API_URL` is only read during local development, so a local `client/.env` cannot leak into production builds. `.vercelignore` also keeps local env files out of CLI deployments. For the n8n workflow, point `API_URL` at the production deployment URL and use the same `AGENT_KEY`.
 
 ## Docker Compose
 
