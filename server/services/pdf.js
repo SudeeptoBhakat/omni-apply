@@ -10,7 +10,8 @@ let browserPromise;
 
 async function launchBrowser() {
   if (IS_SERVERLESS) {
-    const puppeteer = require('puppeteer-core');
+    const mod = await import('puppeteer-core');
+    const puppeteer = mod.default || mod;
     const { executablePath, args } = await serverlessChromiumOptions();
     return puppeteer.launch({
       executablePath,
@@ -18,7 +19,8 @@ async function launchBrowser() {
       headless: 'shell',
     });
   }
-  const puppeteer = require('puppeteer');
+  const mod = await import('puppeteer');
+  const puppeteer = mod.default || mod;
   return puppeteer.launch({
     headless: true,
     args: ['--no-sandbox', '--disable-setuid-sandbox'],

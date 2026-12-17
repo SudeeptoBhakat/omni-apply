@@ -19,7 +19,6 @@
     "mongoose": "^8.9.5",
     "playwright": "^1.66.0",
     "puppeteer": "^26.2.0",
-    "puppeteer-core": "^26.2.0",
-    "serverless-http": "^4.0.0"
+    "puppeteer-core": "^26.2.0"
   }
 }

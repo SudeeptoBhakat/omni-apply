@@ -6,7 +6,7 @@ let chromiumPromise;
 
 async function getServerlessChromium() {
   if (!chromiumPromise) {
-    chromiumPromise = Promise.resolve(require('@sparticuz/chromium')).then(
+    chromiumPromise = import('@sparticuz/chromium').then(
       (mod) => mod.default || mod
     );
   }

@@ -6,7 +6,6 @@
   "outputDirectory": "client/dist",
   "functions": {
     "api/index.js": {
-      "runtime": "nodejs22.x",
       "maxDuration": 60,
       "includeFiles": "server/node_modules/@sparticuz/chromium/bin/**"
     }

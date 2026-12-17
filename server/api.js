@@ -1,4 +1,3 @@
-const serverless = require('serverless-http');
 const mongoose = require('mongoose');
 const app = require('./server');
 
@@ -13,7 +12,10 @@ async function connectDb() {
   if (!process.env.MONGO_URI) throw new Error('MONGO_URI is not configured');
   if (!cached.promise) {
     cached.promise = mongoose
-      .connect(process.env.MONGO_URI, { bufferCommands: false })
+      .connect(process.env.MONGO_URI, {
+        bufferCommands: false,
+        serverSelectionTimeoutMS: 10000,
+      })
       .then((m) => {
         cached.conn = m.connection;
         return m.connection;
@@ -26,17 +28,15 @@ async function connectDb() {
   return cached.promise;
 }
 
-const serverlessHandler = serverless(app);
-
 module.exports = async (req, res) => {
   try {
     await connectDb();
   } catch (err) {
-    console.error('MongoDB connection failed:', err);
+    console.error('MongoDB connection failed:', err.message);
     res.statusCode = 500;
     res.setHeader('Content-Type', 'application/json');
     res.end(JSON.stringify({ error: 'Database connection failed' }));
     return;
   }
-  return serverlessHandler(req, res);
+  return app(req, res);
 };
