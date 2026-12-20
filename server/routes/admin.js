@@ -221,7 +221,11 @@ router.get('/overview', async (req, res, next) => {
         .limit(10)
         .populate('user', 'name email')
         .lean(),
-      User.find().select('-passwordHash').sort('-createdAt').limit(5).lean(),
+      User.find()
+        .select('-passwordHash -resetPasswordTokenHash -resetPasswordExpiresAt')
+        .sort('-createdAt')
+        .limit(5)
+        .lean(),
     ]);
 
     const recentStats = await statsForUsers(recentUserRows.map((u) => u._id));
@@ -272,7 +276,7 @@ router.get('/users', async (req, res, next) => {
     const [total, users] = await Promise.all([
       User.countDocuments(filter),
       User.find(filter)
-        .select('-passwordHash')
+        .select('-passwordHash -resetPasswordTokenHash -resetPasswordExpiresAt')
         .sort('-createdAt')
         .skip(skip)
         .limit(limit)
@@ -300,7 +304,9 @@ router.get('/users/:id', async (req, res, next) => {
     const userId = objectId(req.params.id);
     if (!userId) return res.status(404).json({ error: 'User not found' });
 
-    const user = await User.findById(userId).select('-passwordHash').lean();
+    const user = await User.findById(userId)
+      .select('-passwordHash -resetPasswordTokenHash -resetPasswordExpiresAt')
+      .lean();
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     const [resumes, targets, appDocs, activityDocs, activityCount] =

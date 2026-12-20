@@ -1,12 +1,27 @@
 const router = require('express').Router();
+const rateLimit = require('express-rate-limit');
 const auth = require('../middleware/auth');
 const User = require('../models/User');
 const Resume = require('../models/Resume');
 const Activity = require('../models/Activity');
 const { Target, Job, Application } = require('../models/Application');
 const { logActivity } = require('../services/activity');
+const {
+  createResetToken,
+  buildResetUrl,
+  sendPasswordResetEmail,
+} = require('../services/passwordReset');
 
 const VALID_MODES = ['off', 'manual', 'autonomous'];
+const USER_PRIVATE_FIELDS = '-passwordHash -resetPasswordTokenHash -resetPasswordExpiresAt';
+
+const resetLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000,
+  max: 10,
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: 'Too many password reset requests. Please try again later.' },
+});
 
 router.use(auth);
 
@@ -21,7 +36,7 @@ const profileResponse = (user) => ({
 
 router.get('/', async (req, res, next) => {
   try {
-    const user = await User.findById(req.userId).select('-passwordHash');
+    const user = await User.findById(req.userId).select(USER_PRIVATE_FIELDS);
     if (!user) return res.status(404).json({ error: 'User not found' });
     res.json(profileResponse(user));
   } catch (err) {
@@ -47,7 +62,7 @@ router.put('/', async (req, res, next) => {
     const user = await User.findByIdAndUpdate(req.userId, update, {
       new: true,
       runValidators: true,
-    }).select('-passwordHash');
+    }).select(USER_PRIVATE_FIELDS);
     if (!user) return res.status(404).json({ error: 'User not found' });
 
     const changed = Object.keys(update);
@@ -73,6 +88,56 @@ router.put('/', async (req, res, next) => {
     }
 
     res.json(profileResponse(user));
+  } catch (err) {
+    next(err);
+  }
+});
+
+router.post('/forgot-password', resetLimiter, async (req, res, next) => {
+  try {
+    const user = await User.findById(req.userId);
+    if (!user) return res.status(404).json({ error: 'User not found' });
+
+    const { rawToken, tokenHash, expiresAt } = createResetToken();
+    user.resetPasswordTokenHash = tokenHash;
+    user.resetPasswordExpiresAt = expiresAt;
+    await user.save();
+
+    const resetUrl = buildResetUrl(rawToken);
+    let delivery;
+    try {
+      delivery = await sendPasswordResetEmail({
+        to: user.email,
+        name: user.name,
+        resetUrl,
+      });
+    } catch (err) {
+      user.resetPasswordTokenHash = null;
+      user.resetPasswordExpiresAt = null;
+      await user.save().catch(() => {});
+      console.error('Password reset email failed:', err.message);
+      return res.status(502).json({
+        error: 'Failed to send password reset email. Please try again later.',
+      });
+    }
+
+    await logActivity(req, {
+      action: 'auth.password_reset_requested',
+      summary: 'Requested a password reset from profile',
+      meta: { source: 'profile', delivered: delivery.delivered },
+    });
+
+    const message = delivery.delivered
+      ? `Password reset link sent to ${user.email}.`
+      : `Password reset request created for ${user.email}. Email delivery is not configured on this server; check the server logs for the reset link or configure RESEND_API_KEY.`;
+
+    res.json({
+      ok: true,
+      delivered: delivery.delivered,
+      email: user.email,
+      expiresAt,
+      message,
+    });
   } catch (err) {
     next(err);
   }

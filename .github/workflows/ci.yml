@@ -23,7 +23,7 @@ jobs:
 
       - name: Run unit tests
         working-directory: server
-        run: node --test tests/guard.test.js tests/templates.test.js tests/workflow.test.js
+        run: node --test tests/guard.test.js tests/templates.test.js tests/workflow.test.js tests/passwordReset.test.js
 
       - name: Install client dependencies
         working-directory: client

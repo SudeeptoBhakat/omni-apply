@@ -162,6 +162,47 @@ button {
   margin: 0 0 12px;
 }
 
+.field-label-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 8px;
+}
+
+.field-inline-link {
+  font-size: 12.5px;
+  font-weight: 500;
+}
+
+.auth-helper {
+  margin: 0 0 16px;
+}
+
+.auth-notice {
+  margin: 0 0 14px;
+}
+
+.status-banner {
+  padding: 10px 12px;
+  border-radius: 6px;
+  font-size: 13px;
+  line-height: 1.45;
+  margin: 0;
+  border: 1px solid var(--border);
+}
+
+.status-banner.success {
+  color: var(--accent-hover);
+  background: #e9f3f0;
+  border-color: #c5e0d9;
+}
+
+.status-banner.notice {
+  color: var(--amber);
+  background: #fbf3e3;
+  border-color: #ead3a4;
+}
+
 .auth-switch {
   margin-top: 16px;
   font-size: 13px;
@@ -239,6 +280,13 @@ button {
   font-weight: 600;
   font-size: 13px;
   color: var(--text);
+  padding: 0;
+}
+
+.avatar-pill:hover,
+.avatar-pill.active {
+  border-color: var(--accent);
+  color: var(--accent);
 }
 
 .page {
@@ -1336,5 +1384,73 @@ button {
   }
   .admin-app-body {
     padding-left: 14px;
+  }
+}
+
+/* Profile page */
+.profile-wrap {
+  display: flex;
+  flex-direction: column;
+  gap: 18px;
+  max-width: 720px;
+}
+
+.profile-header {
+  display: flex;
+  align-items: center;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.profile-identity {
+  min-width: 0;
+  flex: 1;
+}
+
+.profile-section-title {
+  margin: 0 0 14px;
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.profile-form {
+  max-width: 440px;
+}
+
+.profile-actions {
+  display: flex;
+  gap: 10px;
+  margin-top: 6px;
+}
+
+.profile-security-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  flex-wrap: wrap;
+}
+
+.profile-security-row > div {
+  flex: 1;
+  min-width: 220px;
+}
+
+.profile-feedback {
+  margin-top: 14px;
+  margin-bottom: 0;
+}
+
+@media (max-width: 620px) {
+  .profile-security-row {
+    flex-direction: column;
+    align-items: stretch;
+  }
+  .profile-actions .btn,
+  .profile-security-row .btn {
+    width: 100%;
+  }
+  .nav-links {
+    flex-wrap: wrap;
   }
 }
