@@ -9,19 +9,36 @@ import TailorReview from './TailorReview';
 import Approvals from './Approvals';
 import History from './History';
 import AdminPanel from './AdminPanel';
+import Profile from './Profile';
 
 const BASE_TABS = [
   { id: 'resume', label: 'Resume' },
   { id: 'companies', label: 'Companies' },
   { id: 'jobs', label: 'Jobs' },
   { id: 'applications', label: 'Applications' },
+  { id: 'profile', label: 'Profile' },
 ];
+
+function getResetTokenFromUrl() {
+  const params = new URLSearchParams(window.location.search);
+  return params.get('resetToken') || '';
+}
+
+function clearResetTokenFromUrl() {
+  const url = new URL(window.location.href);
+  if (url.searchParams.has('resetToken')) {
+    url.searchParams.delete('resetToken');
+    const search = url.searchParams.toString();
+    window.history.replaceState({}, '', `${url.pathname}${search ? `?${search}` : ''}${url.hash}`);
+  }
+}
 
 export default function App() {
   const [user, setUser] = useState(null);
   const [checking, setChecking] = useState(true);
   const [tab, setTab] = useState('resume');
   const [subView, setSubView] = useState(null); // { type: 'review'|'history'|'approvals', id?, rows? }
+  const [resetToken, setResetToken] = useState(() => getResetTokenFromUrl());
 
   useEffect(() => {
     const token = localStorage.getItem('token');
@@ -44,6 +61,25 @@ export default function App() {
 
   if (checking) {
     return <div className="page">Loading...</div>;
+  }
+
+  if (resetToken) {
+    return (
+      <Login
+        initialResetToken={resetToken}
+        onResetDone={() => {
+          clearResetTokenFromUrl();
+          setResetToken('');
+        }}
+        onAuth={(nextUser) => {
+          clearResetTokenFromUrl();
+          setResetToken('');
+          setUser(nextUser);
+          setTab('resume');
+          setSubView(null);
+        }}
+      />
+    );
   }
 
   if (!user) {
@@ -106,9 +142,18 @@ export default function App() {
           </nav>
         </div>
         <div className="topbar-right">
-          <span className="avatar-pill" title={user.email}>
+          <button
+            type="button"
+            className={`avatar-pill ${tab === 'profile' ? 'active' : ''}`}
+            title={`${user.email} — Profile`}
+            aria-label="Open profile"
+            onClick={() => {
+              setTab('profile');
+              setSubView(null);
+            }}
+          >
             {initial}
-          </span>
+          </button>
           <button type="button" className="btn" onClick={signOut}>
             Sign out
           </button>
@@ -149,6 +194,7 @@ export default function App() {
             onOpenApprovals={openApprovals}
           />
         )}
+        {tab === 'profile' && <Profile user={user} onUserChange={setUser} />}
         {tab === 'admin' && isAdmin && <AdminPanel />}
       </main>
     </div>
