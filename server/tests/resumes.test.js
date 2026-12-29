@@ -5,6 +5,47 @@ require('dotenv').config({ path: require('path').join(__dirname, '..', '.env') }
 const test = require('node:test');
 const assert = require('node:assert');
 const mongoose = require('mongoose');
+const ai = require('../services/ai');
+
+ai.parseResumeDocument = async (text) => {
+  assert.ok(text.includes('JANE DOE'));
+  return {
+    basics: {
+      name: 'Imported User',
+      email: 'imported@example.com',
+      links: ['https://github.com/imported'],
+      unknownField: 'ignored',
+    },
+    education: [
+      {
+        school: 'Test Institute',
+        degree: 'MCA',
+        startDate: '2024',
+        endDate: '2026',
+        cgpa: '8.5',
+      },
+    ],
+    experience: [
+      {
+        title: 'Intern',
+        employer: 'Acme',
+        start: 'Jun 2025',
+        end: 'Present',
+        bullets: 'Built API endpoints\nFixed bugs',
+      },
+    ],
+    projects: [
+      {
+        title: 'Tracker',
+        technologies: 'React, Node.js',
+        description: ['Shipped dashboard UI'],
+      },
+    ],
+    skills: 'JavaScript, React, JavaScript',
+    certifications: ['AWS Cloud Practitioner'],
+  };
+};
+
 const app = require('../server');
 
 let server;
@@ -110,6 +151,89 @@ test('PUT updates resume data and ignores user/isBase tamper', async () => {
   assert.strictEqual(updated.basics.location, 'Durgapur');
   assert.deepStrictEqual(updated.skills, ['JavaScript', 'React', 'Node.js']);
   assert.deepStrictEqual(updated.certifications, ['AWS Cloud Practitioner']);
+});
+
+test('resume import requires auth and a supported file', async () => {
+  const unauth = await fetch(`${baseUrl}/resumes/import`, { method: 'POST' });
+  assert.strictEqual(unauth.status, 401);
+
+  const noFile = await fetch(`${baseUrl}/resumes/import`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tokenA}` },
+  });
+  assert.strictEqual(noFile.status, 400);
+
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob(['not a resume'], { type: 'application/octet-stream' }),
+    'resume.exe'
+  );
+  const badType = await fetch(`${baseUrl}/resumes/import`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tokenA}` },
+    body: form,
+  });
+  assert.strictEqual(badType.status, 400);
+});
+
+test('POST /resumes/import extracts text and returns normalized fields', async () => {
+  const form = new FormData();
+  form.append(
+    'file',
+    new Blob(
+      [
+        'JANE DOE\njane@example.com\nSkills: JavaScript, React\nExperience: Intern at Acme\nEducation: MCA, Test Institute',
+      ],
+      { type: 'text/plain' }
+    ),
+    'jane-resume.txt'
+  );
+
+  const res = await fetch(`${baseUrl}/resumes/import`, {
+    method: 'POST',
+    headers: { Authorization: `Bearer ${tokenA}` },
+    body: form,
+  });
+  assert.strictEqual(res.status, 200);
+  const body = await res.json();
+  assert.strictEqual(body.fileName, 'jane-resume.txt');
+  assert.ok(body.characters > 20);
+  assert.strictEqual(body.resume.basics.name, 'Imported User');
+  assert.strictEqual(body.resume.basics.email, 'imported@example.com');
+  assert.strictEqual(body.resume.basics.unknownField, undefined);
+  assert.deepStrictEqual(body.resume.basics.links, [
+    'https://github.com/imported',
+  ]);
+  assert.deepStrictEqual(body.resume.education, [
+    {
+      institute: 'Test Institute',
+      degree: 'MCA',
+      from: '2024',
+      to: '2026',
+      score: '8.5',
+    },
+  ]);
+  assert.deepStrictEqual(body.resume.experience, [
+    {
+      role: 'Intern',
+      company: 'Acme',
+      from: 'Jun 2025',
+      to: 'Present',
+      points: ['Built API endpoints', 'Fixed bugs'],
+    },
+  ]);
+  assert.deepStrictEqual(body.resume.projects, [
+    {
+      name: 'Tracker',
+      stack: ['React', 'Node.js'],
+      points: ['Shipped dashboard UI'],
+    },
+  ]);
+  assert.deepStrictEqual(body.resume.skills, ['JavaScript', 'React']);
+  assert.deepStrictEqual(body.resume.certifications, [
+    'AWS Cloud Practitioner',
+  ]);
 });
 
 test('TC-11: User B cannot read or update User A resume (404)', async () => {

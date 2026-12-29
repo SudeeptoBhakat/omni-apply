@@ -4,6 +4,8 @@ import Preview from './Preview';
 import Templates from './Templates';
 
 const STEPS = ['Basics', 'Education', 'Experience', 'Projects', 'Skills'];
+const MAX_RESUME_BYTES = 4 * 1024 * 1024;
+const RESUME_FILE_RE = /\.(pdf|docx|txt|md)$/i;
 
 const EMPTY_RESUME = {
   title: 'Base resume',
@@ -33,8 +35,20 @@ export default function ResumeBuilder({ onSelectResume }) {
   const [statusText, setStatusText] = useState('Saved');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState('');
+  const [importing, setImporting] = useState(false);
+  const [dragActive, setDragActive] = useState(false);
+  const [importMessage, setImportMessage] = useState('');
+  const [importError, setImportError] = useState('');
+  const [lastImport, setLastImport] = useState(null);
   const skipNextSave = useRef(true);
   const didInit = useRef(false);
+  const fileInputRef = useRef(null);
+  const previousImportData = useRef(null);
+  const dataRef = useRef(data);
+
+  useEffect(() => {
+    dataRef.current = data;
+  }, [data]);
 
   useEffect(() => {
     let active = true;
@@ -148,6 +162,95 @@ export default function ResumeBuilder({ onSelectResume }) {
     }
   };
 
+  const persistResumeData = async (next) => {
+    if (!resumeId) return;
+    setStatusText('Saving...');
+    try {
+      const updated = await api(`/resumes/${resumeId}`, {
+        method: 'PUT',
+        body: next,
+      });
+      setStatusText('Saved');
+      setResumes((prev) => prev.map((r) => (r._id === updated._id ? updated : r)));
+      if (onSelectResume) onSelectResume(updated);
+    } catch (err) {
+      setStatusText('Save failed');
+      setError(err.message);
+    }
+  };
+
+  const handleResumeFile = async (file) => {
+    if (!file || importing) return;
+    if (!RESUME_FILE_RE.test(file.name || '')) {
+      setImportMessage('');
+      setLastImport(null);
+      setImportError('Unsupported file type. Upload a PDF, DOCX, TXT or MD resume.');
+      return;
+    }
+    if (file.size > MAX_RESUME_BYTES) {
+      setImportMessage('');
+      setLastImport(null);
+      setImportError('Resume file is too large. Maximum size is 4 MB.');
+      return;
+    }
+
+    setImporting(true);
+    setImportError('');
+    setImportMessage('');
+    setLastImport(null);
+    try {
+      const form = new FormData();
+      form.append('file', file);
+      const result = await api('/resumes/import', {
+        method: 'POST',
+        body: form,
+      });
+
+      const parsed = result.resume || {};
+      const current = dataRef.current;
+      const next = {
+        ...current,
+        basics: { ...EMPTY_RESUME.basics, ...(parsed.basics || {}) },
+        education: parsed.education || [],
+        experience: parsed.experience || [],
+        projects: parsed.projects || [],
+        skills: parsed.skills || [],
+        certifications: parsed.certifications || [],
+      };
+
+      previousImportData.current = current;
+      skipNextSave.current = true;
+      setData(next);
+      dataRef.current = next;
+      setLastImport({
+        fileName: result.fileName || file.name,
+        summary: result.summary || {},
+      });
+      setImportMessage(
+        `Auto-filled your resume from ${result.fileName || file.name}. Review the fields and edit anything that needs fixing.`
+      );
+      await persistResumeData(next);
+    } catch (err) {
+      setImportError(err.message || 'Could not import this resume. Please try again.');
+    } finally {
+      setImporting(false);
+      if (fileInputRef.current) fileInputRef.current.value = '';
+    }
+  };
+
+  const undoImport = async () => {
+    const previous = previousImportData.current;
+    if (!previous || importing) return;
+    previousImportData.current = null;
+    setLastImport(null);
+    setImportMessage('');
+    setImportError('');
+    skipNextSave.current = true;
+    setData(previous);
+    dataRef.current = previous;
+    await persistResumeData(previous);
+  };
+
   const downloadPdf = async () => {
     if (!resumeId) return;
     setDownloading(true);
@@ -187,6 +290,102 @@ export default function ResumeBuilder({ onSelectResume }) {
 
   return (
     <div className="builder-wrap">
+      <div className="import-card">
+        <div className="import-card-head">
+          <div>
+            <span className="import-kicker">AI resume import</span>
+            <h2 className="import-title">Upload your existing resume</h2>
+            <p className="muted-sm">
+              Upload a PDF, DOCX, TXT or MD file (max 4 MB). AI reads the document,
+              auto-fills the resume fields, and the preview on the right updates live.
+            </p>
+          </div>
+        </div>
+        <label
+          htmlFor="resume-upload"
+          className={`import-dropzone ${dragActive ? 'dragging' : ''} ${
+            importing ? 'busy' : ''
+          }`}
+          onDragOver={(e) => {
+            e.preventDefault();
+            if (!importing) setDragActive(true);
+          }}
+          onDragLeave={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+          }}
+          onDrop={(e) => {
+            e.preventDefault();
+            setDragActive(false);
+            if (importing) return;
+            const dropped = e.dataTransfer?.files?.[0];
+            if (dropped) handleResumeFile(dropped);
+          }}
+        >
+          <input
+            ref={fileInputRef}
+            id="resume-upload"
+            className="import-file-input"
+            type="file"
+            accept=".pdf,.docx,.txt,.md,application/pdf,application/vnd.openxmlformats-officedocument.wordprocessingml.document,text/plain,text/markdown"
+            disabled={importing}
+            onChange={(e) => {
+              const picked = e.target.files?.[0];
+              if (picked) handleResumeFile(picked);
+            }}
+          />
+          <span className="import-icon" aria-hidden="true">
+            ↑
+          </span>
+          <span className="import-drop-text">
+            <strong>
+              {importing
+                ? 'Parsing your resume with AI...'
+                : 'Drop your resume here or click to browse'}
+            </strong>
+            <span className="muted-sm">
+              {importing
+                ? 'Extracting your details — this can take a few seconds.'
+                : 'PDF, DOCX, TXT or MD · up to 4 MB'}
+            </span>
+          </span>
+          <span className="btn import-browse" aria-hidden="true">
+            {importing ? 'Parsing...' : 'Choose file'}
+          </span>
+          {importing && <span className="import-spinner" aria-hidden="true" />}
+        </label>
+        {importError && (
+          <p className="error-msg import-error" role="alert">
+            {importError}
+          </p>
+        )}
+        {importMessage && (
+          <div className="import-result" role="status" aria-live="polite">
+            <div>
+              <p className="import-message">{importMessage}</p>
+              {lastImport?.summary && (
+                <p className="muted-sm">
+                  Found {lastImport.summary.experience || 0} experience,{' '}
+                  {lastImport.summary.education || 0} education,{' '}
+                  {lastImport.summary.projects || 0} project(s), and{' '}
+                  {lastImport.summary.skills || 0} skill(s).
+                </p>
+              )}
+            </div>
+            {previousImportData.current && (
+              <button
+                type="button"
+                className="btn"
+                onClick={undoImport}
+                disabled={importing}
+              >
+                Undo import
+              </button>
+            )}
+          </div>
+        )}
+      </div>
+
       <div className="builder-toolbar">
         <div className="builder-toolbar-left">
           <ol className="steps" aria-label="Resume sections">

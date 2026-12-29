@@ -16,6 +16,7 @@ OmniApply is a full-stack resume builder and AI-assisted job application platfor
 
 ## Architecture
 - **Front end (`client/`):** React + Vite, Instrument Sans, live A4 preview, 1.5s debounced autosave
+- **Resume import (`server/services/resumeImport.js`, `server/routes/resumes.js`, `client/src/ResumeBuilder.jsx`):** Upload a PDF, DOCX, TXT or MD resume (max 4 MB); the backend extracts text and uses AI to auto-fill resume fields, with an undo option and live side-by-side preview
 - **API (`server/`):** Node.js + Express, Mongoose (MongoDB), JWT auth, Helmet, rate limiting
 - **PDF (`server/services/pdf.js`):** Puppeteer HTML-to-A4 PDF across 3 single-column ATS-safe templates (`classic`, `compact`, `plain`)
 - **Discovery (`server/services/scraper.js`, `jobPortals.js`):** Playwright scanner (`OmniApplyBot/1.0`, `robots.txt` check, SSRF protection) + Remotive & Arbeitnow public job portal search

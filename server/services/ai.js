@@ -96,6 +96,25 @@ async function extractKeywords(jobText) {
   return [...new Set(all.map((k) => String(k).trim().toLowerCase()).filter(Boolean))];
 }
 
+async function parseResumeDocument(text) {
+  const system =
+    'You extract structured resume data from raw resume text. ' +
+    'Return ONLY valid JSON with this exact shape: ' +
+    '{"basics":{"name":"","email":"","phone":"","location":"","links":[],"summary":""},' +
+    '"education":[{"institute":"","degree":"","from":"","to":"","score":""}],' +
+    '"experience":[{"role":"","company":"","from":"","to":"","points":[]}],' +
+    '"projects":[{"name":"","stack":[],"points":[]}],' +
+    '"skills":[],"certifications":[]}. ' +
+    'Use ONLY facts that appear in the text. Never invent, guess, or embellish employers, degrees, dates, skills, links, or numbers. ' +
+    'If a field is not present, use "" or []. ' +
+    'Keep each bullet point as a concise string, one per achievement. ' +
+    'Keep dates exactly as written in the document (for example "Jun 2024" or "2023 - Present"). ' +
+    'Put links (LinkedIn, GitHub, portfolio) in basics.links as full URLs. ' +
+    'Put education entries in education, work/internship entries in experience, personal or academic projects in projects, and certifications in certifications.';
+
+  return chat(system, String(text || '').slice(0, 18000));
+}
+
 async function tailorResume(resume, jobText, keywords) {
   const system =
     'You edit a resume for one specific job. Reorder and rephrase existing content only. ' +
@@ -112,4 +131,4 @@ async function tailorResume(resume, jobText, keywords) {
   return chat(system, user);
 }
 
-module.exports = { extractKeywords, tailorResume, chat };
+module.exports = { extractKeywords, tailorResume, parseResumeDocument, chat };
