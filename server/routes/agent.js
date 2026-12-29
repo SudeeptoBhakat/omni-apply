@@ -182,6 +182,7 @@ router.post('/process/:applicationId', async (req, res, next) => {
 router.get('/queue', async (req, res, next) => {
   try {
     const queue = await Application.find({ status: 'TAILORED' })
+      .sort({ createdAt: 1, _id: 1 })
       .select('_id')
       .limit(10);
     res.json(queue);
