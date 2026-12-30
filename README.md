@@ -117,4 +117,4 @@ node --test tests/*.test.js
 
 This project is licensed under the [MIT License](LICENSE).
 
-Copyright © 2026 Sudeepto Bhakat.
+Copyright © 2026 OmniApply.
